@@ -1,0 +1,257 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 220 15% 20%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 15% 20%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 15% 20%;
+
+    --primary: 356 100% 64%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 20 100% 62%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 56%;
+
+    --accent: 45 100% 51%;
+    --accent-foreground: 220 15% 20%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 356 100% 64%;
+
+    --radius: 1rem;
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  /* A neutral, near-black dark theme. Earlier versions were a navy blue,
+     which turned the warm page gradients muddy brown; true black with a
+     faint cool cast lets the red and gold carry the colour. */
+  .dark {
+    --background: 240 6% 4%;
+    --foreground: 0 0% 96%;
+
+    --card: 240 5% 8%;
+    --card-foreground: 0 0% 96%;
+
+    --popover: 240 5% 8%;
+    --popover-foreground: 0 0% 96%;
+
+    /* The brand colours stay the same in the dark. A brand that changes with
+       the theme is not a brand, and the red and orange are what make this
+       site look like a game rather than a document. */
+    --primary: 356 100% 64%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 20 100% 62%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 240 4% 13%;
+    --muted-foreground: 240 5% 64%;
+
+    --accent: 45 100% 51%;
+    --accent-foreground: 240 6% 4%;
+
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 240 4% 16%;
+    --input: 240 4% 16%;
+    --ring: 356 100% 64%;
+    --sidebar-background: 240 6% 6%;
+    --sidebar-foreground: 0 0% 96%;
+    --sidebar-primary: 356 100% 64%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 4% 13%;
+    --sidebar-accent-foreground: 0 0% 96%;
+    --sidebar-border: 240 4% 16%;
+    --sidebar-ring: 356 100% 64%;
+  }
+}
+
+/**
+ * The dark theme for the pages that were written with a light palette.
+ *
+ * The site uses hard coded neutrals - white cards, grey text, pale tinted
+ * panels - in every component. Rewriting all of them one by one would be a
+ * large and endless job, so the neutrals are remapped here instead. What was
+ * white becomes the dark surface, what was dark text becomes the light text,
+ * and the brand colours are left exactly as they are.
+ *
+ * Every rule is more specific than the utility it replaces, so it wins
+ * without needing to come later in the file.
+ */
+@layer utilities {
+  /* Page backdrop. In the light theme it is a quiet off-white, so the red
+     of the buttons and the photographs are what stand out, not the wall
+     behind them. In the dark it is black with a faint red glow from the top,
+     the way a stage is lit. */
+  .page-bg { background-color: hsl(30 14% 97.5%); }
+  .header-bg { background-color: hsl(30 14% 97.5% / 0.92); }
+  .dark .header-bg {
+    background-color: transparent;
+    background-image: linear-gradient(90deg, hsl(240 6% 5% / 0.85), hsl(240 6% 6% / 0.85));
+  }
+  .dark .page-bg,
+  .dark .from-orange-50.to-pink-50 {
+    background-image:
+      radial-gradient(ellipse 90% 45% at 50% -8%, hsl(356 100% 64% / 0.11), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 100% 0%, hsl(20 100% 62% / 0.05), transparent 70%),
+      linear-gradient(180deg, hsl(240 6% 5%), hsl(240 6% 3%));
+  }
+
+  /* Surfaces */
+  .dark .bg-white { background-color: hsl(240 5% 8%); }
+  .dark .bg-white\/95 { background-color: hsl(240 5% 8% / 0.95); }
+  .dark .bg-white\/90 { background-color: hsl(240 5% 8% / 0.9); }
+  .dark .bg-white\/85 { background-color: hsl(240 5% 8% / 0.85); }
+  .dark .bg-white\/80 { background-color: hsl(240 5% 8% / 0.8); }
+  .dark .bg-white\/70 { background-color: hsl(240 5% 8% / 0.7); }
+  .dark .bg-white\/60 { background-color: hsl(240 5% 9% / 0.6); }
+  .dark .bg-white\/50 { background-color: hsl(240 5% 9% / 0.5); }
+  .dark .bg-white\/10 { background-color: hsl(0 0% 100% / 0.08); }
+
+  .dark .bg-gray-50 { background-color: hsl(240 5% 11%); }
+  .dark .bg-gray-100 { background-color: hsl(240 4% 14%); }
+  .dark .bg-gray-200 { background-color: hsl(240 4% 18%); }
+  .dark .bg-gray-300 { background-color: hsl(240 4% 24%); }
+
+  /* Tinted panels: the hue stays, but only as a hint over the black. */
+  .dark .bg-orange-50, .dark .bg-orange-50\/95 { background-color: hsl(24 35% 10%); }
+  .dark .bg-orange-50\/60 { background-color: hsl(24 35% 10% / 0.6); }
+  .dark .bg-orange-50\/40 { background-color: hsl(24 35% 10% / 0.4); }
+  .dark .bg-orange-100 { background-color: hsl(24 35% 13%); }
+  .dark .bg-green-50, .dark .bg-emerald-50 { background-color: hsl(152 30% 9%); }
+  .dark .bg-green-50\/50 { background-color: hsl(152 30% 9% / 0.5); }
+  .dark .bg-green-100, .dark .bg-emerald-100 { background-color: hsl(152 30% 13%); }
+  .dark .bg-blue-50, .dark .bg-sky-50, .dark .bg-sky-50\/95 { background-color: hsl(214 35% 10%); }
+  .dark .bg-blue-100 { background-color: hsl(214 35% 14%); }
+  .dark .bg-amber-50 { background-color: hsl(40 40% 9%); }
+  .dark .bg-amber-100 { background-color: hsl(40 40% 13%); }
+  .dark .bg-yellow-50 { background-color: hsl(45 40% 9%); }
+  .dark .bg-yellow-50\/60 { background-color: hsl(45 40% 9% / 0.6); }
+  .dark .bg-yellow-100 { background-color: hsl(45 40% 13%); }
+  .dark .bg-red-50 { background-color: hsl(356 35% 10%); }
+  .dark .bg-red-100 { background-color: hsl(356 35% 14%); }
+  .dark .bg-purple-50 { background-color: hsl(268 30% 11%); }
+  .dark .bg-purple-100 { background-color: hsl(268 30% 15%); }
+
+  /* Gradients */
+  .dark .from-white { --tw-gradient-from: hsl(240 5% 8%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(240 5% 8% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .from-orange-50, .dark .from-orange-50\/95 { --tw-gradient-from: hsl(240 6% 6%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(240 6% 6% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .from-orange-100 { --tw-gradient-from: hsl(24 35% 13%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(24 35% 13% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .from-blue-50 { --tw-gradient-from: hsl(214 35% 10%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(214 35% 10% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .from-yellow-50 { --tw-gradient-from: hsl(45 40% 9%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(45 40% 9% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .from-green-50 { --tw-gradient-from: hsl(152 30% 9%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(152 30% 9% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .from-purple-50 { --tw-gradient-from: hsl(268 30% 11%) var(--tw-gradient-from-position); --tw-gradient-to: hsl(268 30% 11% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+  .dark .via-red-50, .dark .via-red-50\/95, .dark .via-pink-50, .dark .via-orange-50 { --tw-gradient-to: hsl(240 6% 6% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), hsl(240 6% 6%) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+  .dark .via-purple-50 { --tw-gradient-to: hsl(268 30% 11% / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), hsl(268 30% 11%) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+  .dark .to-pink-50, .dark .to-pink-50\/95, .dark .to-orange-50, .dark .to-red-50 { --tw-gradient-to: hsl(240 6% 6%) var(--tw-gradient-to-position); }
+  .dark .to-red-100 { --tw-gradient-to: hsl(356 35% 14%) var(--tw-gradient-to-position); }
+  .dark .to-yellow-50 { --tw-gradient-to: hsl(45 40% 9%) var(--tw-gradient-to-position); }
+  .dark .to-emerald-50 { --tw-gradient-to: hsl(152 30% 9%) var(--tw-gradient-to-position); }
+
+  /* The header: frosted black glass rather than a warm wash. */
+  .dark .from-orange-50\/95.to-pink-50\/95 {
+    background-image: linear-gradient(90deg, hsl(240 6% 5% / 0.85), hsl(240 6% 6% / 0.85));
+  }
+
+  /* Text */
+  .dark .text-gray-900, .dark .text-slate-900 { color: hsl(0 0% 98%); }
+  .dark .text-gray-800 { color: hsl(0 0% 96%); }
+  .dark .text-gray-700 { color: hsl(0 0% 90%); }
+  .dark .text-gray-600 { color: hsl(240 5% 74%); }
+  .dark .text-gray-500 { color: hsl(240 5% 62%); }
+  .dark .text-gray-400 { color: hsl(240 4% 50%); }
+
+  .dark .text-green-900, .dark .text-emerald-900 { color: hsl(152 60% 84%); }
+  .dark .text-green-800, .dark .text-emerald-800 { color: hsl(152 60% 80%); }
+  .dark .text-green-700, .dark .text-emerald-700 { color: hsl(152 55% 72%); }
+  .dark .text-green-600 { color: hsl(152 50% 64%); }
+  .dark .text-blue-900, .dark .text-sky-900 { color: hsl(214 70% 84%); }
+  .dark .text-blue-800, .dark .text-sky-800 { color: hsl(214 65% 80%); }
+  .dark .text-blue-700 { color: hsl(214 60% 74%); }
+  .dark .text-orange-900, .dark .text-orange-800 { color: hsl(24 80% 76%); }
+  .dark .text-orange-700 { color: hsl(24 75% 70%); }
+  .dark .text-amber-900 { color: hsl(40 85% 78%); }
+  .dark .text-amber-700 { color: hsl(40 80% 70%); }
+  .dark .text-amber-600 { color: hsl(40 85% 64%); }
+  .dark .text-yellow-800 { color: hsl(48 85% 76%); }
+  .dark .text-yellow-700 { color: hsl(48 80% 70%); }
+  .dark .text-purple-700 { color: hsl(268 70% 80%); }
+  .dark .text-red-700 { color: hsl(0 75% 74%); }
+  .dark .text-red-600 { color: hsl(0 70% 68%); }
+
+  /* Borders: hairlines of light, not coloured frames. */
+  .dark .border-white { border-color: hsl(0 0% 100% / 0.12); }
+  .dark .border-gray-200 { border-color: hsl(0 0% 100% / 0.08); }
+  .dark .border-gray-300 { border-color: hsl(0 0% 100% / 0.12); }
+  .dark .border-orange-100, .dark .border-orange-100\/80 { border-color: hsl(0 0% 100% / 0.07); }
+  .dark .border-orange-200 { border-color: hsl(30 30% 22%); }
+  .dark .border-orange-300 { border-color: hsl(30 35% 28%); }
+  .dark .border-blue-200, .dark .border-sky-200 { border-color: hsl(214 35% 24%); }
+  .dark .border-blue-300 { border-color: hsl(214 35% 30%); }
+  .dark .border-green-200, .dark .border-emerald-200 { border-color: hsl(152 30% 20%); }
+  .dark .border-green-300 { border-color: hsl(152 30% 26%); }
+  .dark .border-yellow-200, .dark .border-amber-200 { border-color: hsl(42 40% 22%); }
+  .dark .border-yellow-300 { border-color: hsl(45 45% 28%); }
+  .dark .border-red-200 { border-color: hsl(356 35% 24%); }
+  .dark .border-purple-200 { border-color: hsl(268 30% 26%); }
+  .dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: hsl(0 0% 100% / 0.06); }
+  .dark .ring-gray-200 { --tw-ring-color: hsl(0 0% 100% / 0.1); }
+
+  /* Shadows vanish on black, so raised cards get a faint top highlight. */
+  .dark .shadow-sm, .dark .shadow-md, .dark .shadow-lg, .dark .shadow-xl {
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.04), 0 8px 24px -12px hsl(0 0% 0% / 0.8);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* The game map's own controls sit above the answer button at the bottom of
+   the screen, so the credit for the map never covers it. */
+.daily-map .maplibregl-ctrl-bottom-right,
+.daily-map .maplibregl-ctrl-bottom-left {
+  bottom: 4.5rem;
+}
+
+/* The credit opens unfolded and is folded once the map has loaded. It is
+   kept out of sight until then, so it does not flash over the hint. */
+.daily-map[data-loading] .maplibregl-ctrl-attrib {
+  visibility: hidden;
+}
