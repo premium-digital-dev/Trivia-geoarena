@@ -55,6 +55,57 @@ async function supabase(path, init = {}) {
   });
 }
 
+// server/_lib/admins.ts
+function cleanEmail(value) {
+  const email = String(value ?? "").trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254 ? email : null;
+}
+function ownerEmails() {
+  return String(process.env.ADMIN_EMAILS ?? "").split(",").map(cleanEmail).filter((email) => email !== null);
+}
+async function signedInEmail(request) {
+  const header = request.headers.get("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) return null;
+  const response = await supabase("/auth/v1/user", {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  if (!response.ok) return null;
+  const user = await response.json();
+  return cleanEmail(user.email);
+}
+async function listAdmins() {
+  const response = await supabase("/rest/v1/admins?select=email,added_by,created_at&order=created_at.asc");
+  if (!response.ok) return [];
+  return await response.json();
+}
+async function isListed(email) {
+  const response = await supabase(`/rest/v1/admins?select=email&email=eq.${encodeURIComponent(email)}`);
+  if (!response.ok) return false;
+  return (await response.json()).length > 0;
+}
+async function adminFromRequest(request) {
+  if (!isBackendConfigured()) return null;
+  const email = await signedInEmail(request);
+  if (!email) return null;
+  if (ownerEmails().includes(email)) return { email, owner: true };
+  return await isListed(email) ? { email, owner: false } : null;
+}
+async function addAdmin(email, addedBy) {
+  const response = await supabase("/rest/v1/admins", {
+    method: "POST",
+    headers: { prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify({ email, added_by: addedBy })
+  });
+  return response.ok;
+}
+async function removeAdmin(email) {
+  const response = await supabase(`/rest/v1/admins?email=eq.${encodeURIComponent(email)}`, {
+    method: "DELETE"
+  });
+  return response.ok;
+}
+
 // src/lib/questions/base.ts
 var baseQuestions = [
   {
@@ -11272,19 +11323,6 @@ function universal(webHandler) {
 // server/admin/newsletter.ts
 var CLIP_BYTES = 102 * 1024;
 var IMAGE_TIMEOUT_MS = 5e3;
-function sameToken(provided, expected) {
-  if (provided.length !== expected.length) return false;
-  let difference = 0;
-  for (let index = 0; index < expected.length; index += 1) {
-    difference |= provided.charCodeAt(index) ^ expected.charCodeAt(index);
-  }
-  return difference === 0;
-}
-function isAdmin(request) {
-  const expected = process.env.ADMIN_SECRET?.trim();
-  if (!expected) return false;
-  return sameToken(request.headers.get("x-admin-token") ?? "", expected);
-}
 function masked(address) {
   const [name, domain] = address.split("@");
   return `${name.slice(0, 1)}${"*".repeat(Math.max(name.length - 1, 1))}@${domain}`;
@@ -11353,15 +11391,18 @@ function noStore(body, status = 200) {
   });
 }
 async function handler(request) {
-  const expected = process.env.ADMIN_SECRET?.trim();
-  if (!expected) {
-    return json({ error: "ADMIN_SECRET is not set on this deployment." }, 503);
+  if (!isBackendConfigured() || ownerEmails().length === 0) {
+    return json({ error: "Admin access needs the database and ADMIN_EMAILS on this deployment." }, 503);
   }
-  if (!isAdmin(request)) {
-    return json({ error: "That admin token is not valid." }, 401);
+  const admin = await adminFromRequest(request);
+  if (!admin) {
+    return json({ error: "This account is not an admin. Sign in with an admin account." }, 403);
   }
   if (request.method === "GET") {
     const { searchParams } = new URL(request.url);
+    if (searchParams.get("admins") === "1") {
+      return noStore({ me: admin, owners: ownerEmails(), admins: await listAdmins() });
+    }
     const region2 = searchParams.get("region") === "world" ? "world" : "usa";
     const asked = searchParams.get("day");
     const day2 = isDayKey(asked) ? asked : todayKey2();
@@ -11386,6 +11427,21 @@ async function handler(request) {
     body = await request.json() ?? {};
   } catch {
     return json({ error: "The request is not valid JSON." }, 400);
+  }
+  if (body.action === "admin-add" || body.action === "admin-remove") {
+    if (!admin.owner) {
+      return json({ error: "Only an owner can change who is an admin." }, 403);
+    }
+    const email = cleanEmail(body.email);
+    if (!email) return json({ error: "That is not an email address." }, 400);
+    if (ownerEmails().includes(email)) {
+      return json({ error: "Owners are set in ADMIN_EMAILS, not here." }, 400);
+    }
+    const done = body.action === "admin-add" ? await addAdmin(email, admin.email) : await removeAdmin(email);
+    if (!done) {
+      return json({ error: "The admins could not be changed. Is the admins table there?" }, 502);
+    }
+    return noStore({ me: admin, owners: ownerEmails(), admins: await listAdmins() });
   }
   const region = body.region === "world" ? "world" : "usa";
   const day = isDayKey(body.day) ? body.day : todayKey2();

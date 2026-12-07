@@ -1,12 +1,12 @@
 /**
  * The admin newsletter desk.
  *
- * Unlock with the server-side admin token, pick a day, and the screen shows
+ * Sign in with an admin account, pick a day, and the screen shows
  * the real email, the day's first question with its answer, and what could go
  * wrong before it is sent. The subject, preheader and intro can be edited and
  * saved for the day, which the cron then uses too. The one send it can do is
  * a test to NEWSLETTER_TEST_EMAIL - the list is the cron's job, so a wrong
- * click cannot mail everyone.
+ * click cannot mail everyone. An owner also decides here who else is an admin.
  */
 
 import { useEffect, useState } from 'react';
@@ -20,21 +20,24 @@ import {
   Download,
   ExternalLink,
   Eye,
-  KeyRound,
   Loader2,
+  LockKeyhole,
   Mail,
   RotateCcw,
   Save,
   Send,
   ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
 } from 'lucide-react';
+import AuthMenu from '@/components/AuthMenu';
 import Seo from '@/components/Seo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useAuthSession } from '@/lib/auth-session';
 import { addDays, formatFullDayLabel, todayKey } from '@/lib/date-utils';
-
-const TOKEN_KEY = 'geoarena-admin-token';
 
 /** The same limits the server cuts edits to. */
 const LIMITS = { subject: 150, preheader: 150, intro: 240 } as const;
@@ -89,15 +92,13 @@ interface Desk {
   testTo: string | null;
 }
 
-const EMPTY: Edits = { subject: '', preheader: '', intro: '' };
-
-function readToken(): string {
-  try {
-    return sessionStorage.getItem(TOKEN_KEY) ?? '';
-  } catch {
-    return '';
-  }
+interface Admins {
+  me: { email: string; owner: boolean };
+  owners: string[];
+  admins: { email: string; added_by: string | null; created_at: string }[];
 }
+
+const EMPTY: Edits = { subject: '', preheader: '', intro: '' };
 
 function editsFrom(saved: Partial<Edits>): Edits {
   return {
@@ -165,8 +166,87 @@ function Field({
   );
 }
 
+/** Who is an admin. Every admin sees the list; only an owner can change it. */
+function AdminList({
+  admins,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  admins: Admins;
+  busy: boolean;
+  onAdd: (email: string) => void;
+  onRemove: (email: string) => void;
+}) {
+  const [email, setEmail] = useState('');
+  const owner = admins.me.owner;
+  return (
+    <section className="rounded-2xl border border-orange-100 bg-white/90 p-4 shadow-sm sm:p-5">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+        <Users className="h-4 w-4 text-primary" />
+        Admins
+      </h2>
+      <p className="mt-1 text-xs text-gray-500">
+        Signed in as {admins.me.email}
+        {owner ? ' (owner)' : ''}. An admin signs in with the account of the address listed here.
+      </p>
+      <ul className="mt-3 divide-y divide-gray-100 text-sm">
+        {admins.owners.map((address) => (
+          <li key={address} className="flex items-center justify-between py-2">
+            <span className="text-gray-800">{address}</span>
+            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-800">
+              Owner
+            </span>
+          </li>
+        ))}
+        {admins.admins.map((entry) => (
+          <li key={entry.email} className="flex items-center justify-between gap-3 py-2">
+            <span className="min-w-0 truncate text-gray-800">{entry.email}</span>
+            {owner && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => onRemove(entry.email)}
+                aria-label={`Remove ${entry.email}`}
+              >
+                <Trash2 className="h-4 w-4 text-red-600" />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {owner && (
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!email.trim()) return;
+            onAdd(email.trim());
+            setEmail('');
+          }}
+        >
+          <Input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="name@example.com"
+            aria-label="Email of the new admin"
+          />
+          <Button type="submit" disabled={busy}>
+            <UserPlus className="mr-1.5 h-4 w-4" />
+            Add
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export default function AdminNewsletter() {
-  const [token, setToken] = useState(readToken);
+  const { session, loading } = useAuthSession();
+  const accessToken = session?.access_token ?? '';
+  const [admins, setAdmins] = useState<Admins | null>(null);
   const [day, setDay] = useState(todayKey);
   const [region, setRegion] = useState<Region>('usa');
   const [desk, setDesk] = useState<Desk | null>(null);
@@ -176,7 +256,7 @@ export default function AdminNewsletter() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const headers = () => ({ 'x-admin-token': token.trim(), 'content-type': 'application/json' });
+  const headers = () => ({ authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' });
 
   const accept = async (response: Response, keepEdits: boolean) => {
     const payload = (await response.json()) as Desk & { error?: string };
@@ -189,8 +269,8 @@ export default function AdminNewsletter() {
   };
 
   const run = async (label: string, work: () => Promise<void>) => {
-    if (!token.trim()) {
-      setError('Enter the admin token first.');
+    if (!accessToken) {
+      setError('Sign in with an admin account first.');
       return;
     }
     setBusy(label);
@@ -207,11 +287,6 @@ export default function AdminNewsletter() {
 
   const load = (forDay = day, forRegion = region) =>
     run('load', async () => {
-      try {
-        sessionStorage.setItem(TOKEN_KEY, token.trim());
-      } catch {
-        // Private mode can refuse storage; the session still works this time.
-      }
       const response = await fetch(
         `/api/admin/newsletter?day=${encodeURIComponent(forDay)}&region=${forRegion}`,
         { headers: headers(), cache: 'no-store' },
@@ -252,11 +327,44 @@ export default function AdminNewsletter() {
       setNotice(`Test sent to ${payload.to}.`);
     });
 
+  const acceptAdmins = async (response: Response) => {
+    const payload = (await response.json()) as Admins & { error?: string };
+    if (!response.ok) {
+      setError(payload.error ?? `The server answered with ${response.status}.`);
+      return;
+    }
+    setAdmins(payload);
+  };
+
+  const changeAdmin = (action: 'admin-add' | 'admin-remove', email: string) =>
+    run('admins', async () => {
+      const response = await fetch('/api/admin/newsletter', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ action, email }),
+      });
+      await acceptAdmins(response);
+      if (response.ok) setNotice(action === 'admin-add' ? `${email} is now an admin.` : `${email} is no longer an admin.`);
+    });
+
+  // The desk opens by itself once the account is known. A refreshed token
+  // later on does not reload it.
+  const signedIn = Boolean(accessToken);
   useEffect(() => {
-    if (readToken()) void load();
-    // The saved token only needs to unlock the screen once.
+    if (!signedIn) return;
+    void run('load', async () => {
+      const [list, today] = await Promise.all([
+        fetch('/api/admin/newsletter?admins=1', { headers: headers(), cache: 'no-store' }),
+        fetch(`/api/admin/newsletter?day=${encodeURIComponent(day)}&region=${region}`, {
+          headers: headers(),
+          cache: 'no-store',
+        }),
+      ]);
+      await acceptAdmins(list);
+      if (list.ok) await accept(today, false);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [signedIn]);
 
   const moveDay = (step: number) => {
     const next = addDays(day, step);
@@ -288,6 +396,30 @@ export default function AdminNewsletter() {
   const brokenImages = desk?.checks.images.filter((image) => !image.ok) ?? [];
   const first = desk?.first?.question;
 
+  if (loading || !session) {
+    return (
+      <div className="min-h-screen page-bg px-4 py-16">
+        <Seo title="Admin · Daily newsletter" description="Private newsletter desk." path="/admin/newsletter" noIndex />
+        <div className="mx-auto max-w-md rounded-3xl border border-orange-100 bg-white/80 p-8 text-center shadow-sm">
+          {loading ? (
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
+          ) : (
+            <>
+              <LockKeyhole className="mx-auto h-9 w-9 text-primary" />
+              <h1 className="mt-4 text-2xl font-bold text-gray-800">Admins only</h1>
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                Sign in with an admin account to open the newsletter desk.
+              </p>
+              <div className="mt-5 flex justify-center">
+                <AuthMenu />
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen page-bg px-4 py-8 sm:py-12">
       <Seo
@@ -312,22 +444,6 @@ export default function AdminNewsletter() {
 
         <section className="rounded-2xl border border-orange-100 bg-white/90 p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="block min-w-[200px] flex-1">
-              <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-600">
-                <KeyRound className="h-3.5 w-3.5" />
-                Admin token
-              </span>
-              <Input
-                type="password"
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void load();
-                }}
-                placeholder="ADMIN_SECRET"
-                autoComplete="current-password"
-              />
-            </label>
             <div>
               <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-600">
                 <CalendarDays className="h-3.5 w-3.5" />
@@ -369,7 +485,7 @@ export default function AdminNewsletter() {
             </label>
             <Button onClick={() => void load()} disabled={busy !== null}>
               {busy === 'load' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {desk ? 'Reload' : 'Unlock'}
+              {desk ? 'Reload' : 'Open'}
             </Button>
           </div>
           {error && (
@@ -383,6 +499,15 @@ export default function AdminNewsletter() {
             </p>
           )}
         </section>
+
+        {admins && (
+          <AdminList
+            admins={admins}
+            busy={busy !== null}
+            onAdd={(email) => void changeAdmin('admin-add', email)}
+            onRemove={(email) => void changeAdmin('admin-remove', email)}
+          />
+        )}
 
         {desk && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">

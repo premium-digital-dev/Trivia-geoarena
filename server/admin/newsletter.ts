@@ -1,14 +1,22 @@
 /**
  * The admin desk for the daily email.
  *
- * The admin token is checked on the server and never shipped in the bundle.
- * The desk can preview an email with edits, save those edits for a day, and
+ * Only a signed-in admin account can use it (see _lib/admins.ts). The same
+ * route lists the admins and lets an owner add or remove them. The desk can preview an email with edits, save those edits for a day, and
  * send a test to the one address in NEWSLETTER_TEST_EMAIL. It cannot send to
  * the list: that stays in the cron route, so an accidental click cannot mail
  * everyone.
  */
 
-import { json } from '../_lib/backend.ts';
+import {
+  addAdmin,
+  adminFromRequest,
+  cleanEmail,
+  listAdmins,
+  ownerEmails,
+  removeAdmin,
+} from '../_lib/admins.ts';
+import { isBackendConfigured, json } from '../_lib/backend.ts';
 import {
   bankStock,
   buildDailyEmail,
@@ -27,22 +35,6 @@ const CLIP_BYTES = 102 * 1024;
 
 /** How long one picture gets to answer before it counts as broken. */
 const IMAGE_TIMEOUT_MS = 5000;
-
-/** A comparison that does not stop at the first wrong character. */
-function sameToken(provided: string, expected: string): boolean {
-  if (provided.length !== expected.length) return false;
-  let difference = 0;
-  for (let index = 0; index < expected.length; index += 1) {
-    difference |= provided.charCodeAt(index) ^ expected.charCodeAt(index);
-  }
-  return difference === 0;
-}
-
-function isAdmin(request: Request): boolean {
-  const expected = process.env.ADMIN_SECRET?.trim();
-  if (!expected) return false;
-  return sameToken(request.headers.get('x-admin-token') ?? '', expected);
-}
 
 /** The address with most of its name hidden, so it can be shown on screen. */
 function masked(address: string): string {
@@ -125,16 +117,19 @@ function noStore(body: unknown, status = 200): Response {
 import { universal } from '../_lib/node-adapter.ts';
 
 async function handler(request: Request) {
-  const expected = process.env.ADMIN_SECRET?.trim();
-  if (!expected) {
-    return json({ error: 'ADMIN_SECRET is not set on this deployment.' }, 503);
+  if (!isBackendConfigured() || ownerEmails().length === 0) {
+    return json({ error: 'Admin access needs the database and ADMIN_EMAILS on this deployment.' }, 503);
   }
-  if (!isAdmin(request)) {
-    return json({ error: 'That admin token is not valid.' }, 401);
+  const admin = await adminFromRequest(request);
+  if (!admin) {
+    return json({ error: 'This account is not an admin. Sign in with an admin account.' }, 403);
   }
 
   if (request.method === 'GET') {
     const { searchParams } = new URL(request.url);
+    if (searchParams.get('admins') === '1') {
+      return noStore({ me: admin, owners: ownerEmails(), admins: await listAdmins() });
+    }
     const region: NewsletterRegion =
       searchParams.get('region') === 'world' ? 'world' : 'usa';
     const asked = searchParams.get('day');
@@ -164,6 +159,23 @@ async function handler(request: Request) {
   } catch {
     return json({ error: 'The request is not valid JSON.' }, 400);
   }
+  if (body.action === 'admin-add' || body.action === 'admin-remove') {
+    if (!admin.owner) {
+      return json({ error: 'Only an owner can change who is an admin.' }, 403);
+    }
+    const email = cleanEmail(body.email);
+    if (!email) return json({ error: 'That is not an email address.' }, 400);
+    if (ownerEmails().includes(email)) {
+      return json({ error: 'Owners are set in ADMIN_EMAILS, not here.' }, 400);
+    }
+    const done =
+      body.action === 'admin-add' ? await addAdmin(email, admin.email) : await removeAdmin(email);
+    if (!done) {
+      return json({ error: 'The admins could not be changed. Is the admins table there?' }, 502);
+    }
+    return noStore({ me: admin, owners: ownerEmails(), admins: await listAdmins() });
+  }
+
   const region: NewsletterRegion = body.region === 'world' ? 'world' : 'usa';
   const day = isDayKey(body.day as string) ? (body.day as string) : todayKey();
   const edits = cleanEdits(body);

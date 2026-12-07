@@ -145,17 +145,19 @@ There is also a private screen for preparing the email by hand:
 https://geo-arena-six.vercel.app/admin/newsletter
 ```
 
-Set `ADMIN_SECRET` to a long random value in the deployment. The screen asks
-for it, checks it on the server, and keeps it only in that browser tab. From
-there you can:
+Only admin accounts can open it. Set `ADMIN_EMAILS` in the deployment to the
+owners' addresses, comma separated, and run `supabase/admins.sql` once. An
+owner signs in on the site with that account, opens the desk, and can add or
+remove other admins there by email address; an added admin signs in with the
+account of that address. The server checks the account on every request.
+From there you can:
 
 - preview any day and either round
 - download the finished HTML
 - copy the HTML to the clipboard
 
 It deliberately does **not** send. Sending stays with the cron and the ESP, so
-a click in the admin cannot mail the list twice. `ADMIN_SECRET` is a server
-secret; it is never included in the JavaScript bundle.
+a click in the admin cannot mail the list twice.
 
 ### Testing the admin locally
 
@@ -169,11 +171,11 @@ npm run dev
 
 Open the address Vite prints (usually `http://localhost:8080`, or `5173` if
 that is the port the dev server was started with), add `/admin/newsletter`,
-and paste the `ADMIN_SECRET` from `.env`.
+and sign in with an account listed in `ADMIN_EMAILS` in `.env.local`.
 
-`ADMIN_SECRET` is read from `.env` by the dev middleware, and does not reach
-the browser bundle. Mailchimp and Supabase are not needed for a preview;
-without Supabase the board is simply empty.
+The dev middleware reads `ADMIN_EMAILS` and the Supabase keys from the env
+files. Signing in needs Supabase, so the desk does not open without it.
+Mailchimp is not needed for a preview.
 
 To send it by hand, call the route with the secret:
 
